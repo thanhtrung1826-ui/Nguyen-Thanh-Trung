@@ -1,0 +1,367 @@
+#include <iostream>
+#include <string>
+#include <iomanip>
+#include <fstream>
+#include <limits>
+#include <cstdlib>  // cho system("cls")
+using namespace std;
+
+// ===== LỚP CƠ SỞ: CXe =====
+class CXe {
+protected:
+    string BienSo;
+    string LoaiXe;
+    string ThoiGianVao;
+    string ThoiGianRa;
+    bool DaRa;
+    float PhiThanhToan;
+
+public:
+    CXe() : DaRa(false), PhiThanhToan(0) {}
+    virtual ~CXe() {}
+
+    virtual void Nhap() {
+        cout << "Nhap bien so xe (0 de huy): ";
+        cin >> BienSo;
+        if (BienSo == "0") return;
+        cout << "Nhap thoi gian vao (hh:mm): ";
+        cin >> ThoiGianVao;
+    }
+
+    virtual void Xuat() {
+        cout << "| " << left << setw(12) << BienSo
+            << "| " << setw(10) << LoaiXe
+            << "| " << setw(12) << ThoiGianVao
+            << "| " << setw(12) << (DaRa ? ThoiGianRa : "Dang do")
+            << "| " << right << setw(10) << fixed << setprecision(2) << PhiThanhToan
+            << " |\n";
+    }
+
+    virtual float TinhPhi() = 0;
+
+    virtual void XuatXe(float phi) {
+        DaRa = true;
+        cout << "Nhap thoi gian ra (hh:mm) (0 de huy): ";
+        cin >> ThoiGianRa;
+        if (ThoiGianRa == "0") {
+            DaRa = false;
+            return;
+        }
+        PhiThanhToan = phi;
+        cout << "Xe " << BienSo << " da ra luc " << ThoiGianRa
+            << "h - Phi: " << PhiThanhToan << " VND\n";
+    }
+
+    bool KiemTraDaRa() { return DaRa; }
+    string LayBienSo() { return BienSo; }
+    float LayPhi() { return PhiThanhToan; }
+
+    friend class CDanhSachXe;
+};
+
+// ===== CÁC LỚP XE CỤ THỂ =====
+class CXeMay : public CXe {
+public:
+    CXeMay() { LoaiXe = "XeMay"; }
+    float TinhPhi() override { return 5000; }
+};
+
+class COTo : public CXe {
+public:
+    COTo() { LoaiXe = "OTo"; }
+    float TinhPhi() override { return 20000; }
+};
+
+class CXeTai : public CXe {
+public:
+    CXeTai() { LoaiXe = "XeTai"; }
+    float TinhPhi() override { return 40000; }
+};
+
+// ===== NODE DANH SÁCH =====
+class Node {
+public:
+    CXe* data;
+    Node* next;
+    Node(CXe* x) : data(x), next(NULL) {}
+};
+
+// ===== DANH SÁCH LIÊN KẾT =====
+class CDanhSachXe {
+private:
+    Node* head;
+
+public:
+    CDanhSachXe() : head(NULL) {}
+    void Them(CXe* x) {
+        if (!x) return;
+        Node* p = new Node(x);
+        p->next = head;
+        head = p;
+    }
+
+    CXe* TimKiem(string BienSo) {
+        Node* p = head;
+        while (p) {
+            if (p->data->BienSo == BienSo)
+                return p->data;
+            p = p->next;
+        }
+        return NULL;
+    }
+
+    void Xoa(string BienSo) {
+        if (!head) return;
+        if (head->data->BienSo == BienSo) {
+            Node* tmp = head;
+            head = head->next;
+            delete tmp->data;
+            delete tmp;
+            cout << "Da xoa xe " << BienSo << ".\n";
+            return;
+        }
+        Node* p = head;
+        while (p->next && p->next->data->BienSo != BienSo)
+            p = p->next;
+        if (p->next) {
+            Node* tmp = p->next;
+            p->next = tmp->next;
+            delete tmp->data;
+            delete tmp;
+            cout << "Da xoa xe " << BienSo << ".\n";
+        }
+        else cout << "Khong tim thay xe.\n";
+    }
+
+    void XeRa(string BienSo) {
+        CXe* x = TimKiem(BienSo);
+        if (x && !x->DaRa) {
+            float phi = x->TinhPhi();
+            x->XuatXe(phi);
+        }
+        else cout << "Khong tim thay xe hoac xe da ra roi.\n";
+    }
+
+    void XuatDanhSachDangDo(int perPage = 5) {
+        Node* p = head;
+        int count = 0;
+        int page = 1;
+
+        cout << "---------------------------------------------------------------\n";
+        cout << "| " << left << setw(12) << "Bien so"
+            << "| " << setw(10) << "Loai xe"
+            << "| " << setw(12) << "Vao"
+            << "| " << setw(12) << "Ra"
+            << "| " << setw(10) << "Phi(VND)" << " |\n";
+        cout << "---------------------------------------------------------------\n";
+
+        while (p) {
+            if (!p->data->DaRa) {
+                p->data->Xuat();
+                count++;
+                if (count % perPage == 0) {
+                    cout << "---------------------------------------------------------------\n";
+                    cout << "Trang " << page++ << " - Nhan phim bat ky de tiep tuc...\n";
+                    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                    cin.get();
+                    system("cls");
+                    cout << "---------------- DANH SÁCH TIẾP THEO ----------------\n";
+                }
+            }
+            p = p->next;
+        }
+        cout << "---------------------------------------------------------------\n";
+    }
+
+    float TongDoanhThu() {
+        float tong = 0;
+        Node* p = head;
+        while (p) {
+            tong += p->data->LayPhi();
+            p = p->next;
+        }
+        return tong;
+    }
+
+    void LuuFile() {
+        ofstream fo("baidoxe.txt");
+        Node* p = head;
+        while (p) {
+            fo << p->data->BienSo << " "
+                << p->data->LoaiXe << " "
+                << p->data->ThoiGianVao << " "
+                << p->data->ThoiGianRa << " "
+                << p->data->DaRa << " "
+                << p->data->PhiThanhToan << endl;
+            p = p->next;
+        }
+        fo.close();
+        cout << "Da luu file du lieu.\n";
+    }
+
+    void DocFile() {
+        ifstream fi("baidoxe.txt");
+        if (!fi) {
+            cout << "Khong tim thay file du lieu.\n";
+            return;
+        }
+
+        while (!fi.eof()) {
+            string bien, loai, vao, ra;
+            bool dara;
+            float phi;
+            fi >> bien >> loai >> vao >> ra >> dara >> phi;
+            if (bien.empty()) break;
+            CXe* x;
+            if (loai == "XeMay") x = new CXeMay();
+            else if (loai == "OTo") x = new COTo();
+            else x = new CXeTai();
+            x->BienSo = bien;
+            x->LoaiXe = loai;
+            x->ThoiGianVao = vao;
+            x->ThoiGianRa = ra;
+            x->DaRa = dara;
+            x->PhiThanhToan = phi;
+            Them(x);
+        }
+        fi.close();
+        cout << "Da doc du lieu tu file.\n";
+    }
+};
+
+// ===== LỚP BÃI ĐỖ XE =====
+class CBaiDoXe {
+private:
+    CDanhSachXe dsXe;
+
+public:
+    void ThemXe() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Them xe ==\n";
+        int chon;
+        cout << "1. Xe may\n2. O to\n3. Xe tai\n0. Quay lai\nChon loai xe: ";
+        cin >> chon;
+        if (chon == 0) return;
+
+        CXe* x = NULL;
+        switch (chon) {
+        case 1: x = new CXeMay(); break;
+        case 2: x = new COTo(); break;
+        case 3: x = new CXeTai(); break;
+        default: cout << "Lua chon khong hop le!\n"; return;
+        }
+
+        x->Nhap();
+        if (x->LayBienSo() != "0") {
+            dsXe.Them(x);
+            cout << "Da them xe vao bai.\n";
+        }
+        else delete x;
+    }
+
+    void XoaXe() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Xoa xe ==\n";
+        string bien;
+        cout << "Nhap bien so can xoa (0 de huy): ";
+        cin >> bien;
+        if (bien == "0") return;
+        dsXe.Xoa(bien);
+    }
+
+    void TimXe() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Tim xe ==\n";
+        string bien;
+        cout << "Nhap bien so (0 de huy): ";
+        cin >> bien;
+        if (bien == "0") return;
+        CXe* x = dsXe.TimKiem(bien);
+        if (x) {
+            cout << "Thong tin xe:\n";
+            cout << "---------------------------------------------------------------\n";
+            x->Xuat();
+            cout << "---------------------------------------------------------------\n";
+        }
+        else cout << "Khong tim thay xe.\n";
+    }
+
+    void XeRa() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Xe ra ==\n";
+        string bien;
+        cout << "Nhap bien so (0 de huy): ";
+        cin >> bien;
+        if (bien == "0") return;
+        dsXe.XeRa(bien);
+    }
+
+    void XuatDanhSachXe() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Danh sach xe dang do ==\n";
+        dsXe.XuatDanhSachDangDo();
+    }
+
+    void ThongKeDoanhThu() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Thong ke doanh thu ==\n";
+        cout << "Tong doanh thu: " << dsXe.TongDoanhThu() << " VND\n";
+    }
+
+    void LuuDanhSach() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Luu du lieu ==\n";
+        dsXe.LuuFile();
+    }
+
+    void DocDanhSach() {
+        system("cls");
+        cout << "== Quan ly bai do xe --> Doc du lieu ==\n";
+        dsXe.DocFile();
+    }
+
+    void MenuChinh() {
+        int chon;
+        do {
+            system("cls");
+            cout << "========== QUAN LY BAI DO XE ==========\n";
+            cout << "1. Them xe vao bai\n";
+            cout << "2. Xoa xe\n";
+            cout << "3. Tim xe theo bien so\n";
+            cout << "4. Hien thi xe dang do\n";
+            cout << "5. Xe ra va tinh phi\n";
+            cout << "6. Thong ke doanh thu\n";
+            cout << "7. Luu danh sach ra file\n";
+            cout << "8. Doc danh sach tu file\n";
+            cout << "0. Thoat\n";
+            cout << "======================================\n";
+            cout << "Chon: ";
+            cin >> chon;
+            switch (chon) {
+            case 1: ThemXe(); break;
+            case 2: XoaXe(); break;
+            case 3: TimXe(); break;
+            case 4: XuatDanhSachXe(); break;
+            case 5: XeRa(); break;
+            case 6: ThongKeDoanhThu(); break;
+            case 7: LuuDanhSach(); break;
+            case 8: DocDanhSach(); break;
+            case 0: cout << "Thoat chuong trinh.\n"; break;
+            default: cout << "Lua chon khong hop le.\n"; break;
+            }
+            if (chon != 0) {
+                cout << "\nNhan phim bat ky de quay ve menu...";
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                cin.get();
+            }
+        } while (chon != 0);
+    }
+};
+
+// ===== HÀM MAIN =====
+int main() {
+    CBaiDoXe b;
+    b.MenuChinh();
+    return 0;
+}
+
